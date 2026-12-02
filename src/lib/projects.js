@@ -40,6 +40,10 @@ export function newScene(title = "New model") {
     title: String(title || "New model").trim().slice(0, 70) || "New model",
     objects: [],
     cards: [],
+    // "flat" = marker lies on a table/floor (objects stand up off it).
+    // "wall" = marker is vertical on a wall/pull-up stand behind a person
+    // (a Christmas photobooth): objects stand up from the marker's bottom edge.
+    markerOrientation: "flat",
     updatedAt: new Date().toISOString(),
   };
 }
@@ -94,7 +98,7 @@ export function validateScene(input) {
           number(o.position?.[i], 0, i === 1 ? 0 : -4, 4),
         ),
         rotation: [0, 1, 2].map((i) => number(o.rotation?.[i], 0, -360, 360)),
-        scale: number(o.scale, 1, 0.15, 2.5),
+        scale: number(o.scale, 1, 0.15, 6),
         animation: ["none", "float", "spin"].includes(o.animation)
           ? o.animation
           : "none",
@@ -125,6 +129,7 @@ export function validateScene(input) {
         : "Model scene",
     objects,
     cards: validateCards(input.cards, new Set(objects.map((o) => o.id))),
+    markerOrientation: input.markerOrientation === "wall" ? "wall" : "flat",
     updatedAt:
       typeof input.updatedAt === "string" &&
       Number.isFinite(Date.parse(input.updatedAt))
