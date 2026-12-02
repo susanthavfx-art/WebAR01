@@ -41,6 +41,8 @@ const StudioCanvas = forwardRef(function StudioCanvas(
     grid = true,
     markerVisible = false,
     markerImage = "",
+    markerOrientation = "flat",
+    referencePerson = false,
     playing = false,
     viewOnly = false,
     onReady,
@@ -75,6 +77,8 @@ const StudioCanvas = forwardRef(function StudioCanvas(
     grid,
     markerVisible,
     markerImage,
+    markerOrientation,
+    referencePerson,
     playing,
     viewOnly,
     cards,
@@ -254,6 +258,46 @@ const StudioCanvas = forwardRef(function StudioCanvas(
     marker.visible = false;
     scene.add(marker);
 
+    // Reference person for gauging model size in wall / photobooth mode.
+    // ~8 studio units tall ≈ an average adult standing next to the tree, so
+    // the creator can size the tree against a person before publishing.
+    const refMat = () =>
+      new THREE.MeshStandardMaterial({
+        color: "#6476a0",
+        roughness: 0.65,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.5,
+      });
+    const dummy = new THREE.Group();
+    dummy.name = "reference-person";
+    const head = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 24, 18),
+      refMat(),
+    );
+    head.position.y = 7.5;
+    const torso = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.6, 2.0, 8, 18),
+      refMat(),
+    );
+    torso.position.y = 5.2;
+    const hips = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.7, 0.85), refMat());
+    hips.position.y = 3.55;
+    const legGeo = new THREE.BoxGeometry(0.55, 3.2, 0.6);
+    const legL = new THREE.Mesh(legGeo, refMat());
+    legL.position.set(-0.4, 1.6, 0);
+    const legR = new THREE.Mesh(legGeo, refMat());
+    legR.position.set(0.4, 1.6, 0);
+    const armGeo = new THREE.BoxGeometry(0.42, 2.3, 0.5);
+    const armL = new THREE.Mesh(armGeo, refMat());
+    armL.position.set(-1.05, 5.0, 0);
+    const armR = new THREE.Mesh(armGeo, refMat());
+    armR.position.set(1.05, 5.0, 0);
+    dummy.add(head, torso, hips, legL, legR, armL, armR);
+    dummy.position.set(1.9, 0, 0.6);
+    dummy.visible = false;
+    scene.add(dummy);
+
     const selection = new THREE.Mesh(
       new THREE.RingGeometry(0.8, 0.82, 80),
       new THREE.MeshBasicMaterial({
@@ -283,6 +327,7 @@ const StudioCanvas = forwardRef(function StudioCanvas(
       models,
       gridHelper,
       marker,
+      dummy,
       selection,
       dragging: false,
       requestRender: () => {
@@ -392,7 +437,7 @@ const StudioCanvas = forwardRef(function StudioCanvas(
             : axis === "Z"
               ? model.scale.z
               : model.scale.x;
-        model.scale.setScalar(Math.max(0.15, Math.min(2.5, value)));
+        model.scale.setScalar(Math.max(0.15, Math.min(6, value)));
       }
       needsRender = true;
       renderer.shadowMap.needsUpdate = true;
@@ -411,7 +456,7 @@ const StudioCanvas = forwardRef(function StudioCanvas(
           ].map((v) => Math.round((v * 180) / Math.PI)),
           scale: Math.max(
             0.15,
-            Math.min(2.5, Math.round(selected.scale.x * 100) / 100),
+            Math.min(6, Math.round(selected.scale.x * 100) / 100),
           ),
         });
       }
@@ -722,7 +767,17 @@ const StudioCanvas = forwardRef(function StudioCanvas(
     }
     e.selection.visible = !!selected && !viewOnly && !playing;
     e.gridHelper.visible = grid;
+    // Flat marker lies on the surface; a wall marker stands upright at the
+    // back so the preview reads like a photobooth (marker behind the person).
+    if (markerOrientation === "wall") {
+      e.marker.rotation.set(0, 0, 0);
+      e.marker.position.set(0, 2.6, -2.4);
+    } else {
+      e.marker.rotation.set(-Math.PI / 2, 0, 0);
+      e.marker.position.set(0, -0.063, 0);
+    }
     e.marker.visible = markerVisible && !!markerImage;
+    e.dummy.visible = referencePerson;
     e.renderer.shadowMap.needsUpdate = true;
     e.requestRender();
   }, [
@@ -732,6 +787,8 @@ const StudioCanvas = forwardRef(function StudioCanvas(
     grid,
     markerVisible,
     markerImage,
+    markerOrientation,
+    referencePerson,
     playing,
     viewOnly,
   ]);

@@ -137,7 +137,7 @@ export function ObjectProperties({
             aria-label="Object size"
             type="range"
             min="0.15"
-            max="2.5"
+            max="6"
             step="0.05"
             value={object.scale}
             onChange={(e) => update({ scale: Number(e.target.value) })}
@@ -222,6 +222,7 @@ export function SceneObjects({
   onSelectCard,
   updateCard,
   updateObject,
+  updateScene,
   onDelete,
 }) {
   const cards = project.cards || [];
@@ -340,6 +341,36 @@ export function SceneObjects({
         </span>
         <ScanLine size={17} />
       </div>
+      {updateScene && (
+        <div className="marker-orientation">
+          <label className="field-label">MARKER PLACEMENT</label>
+          <div className="orientation-toggle">
+            <button
+              type="button"
+              className={
+                project.markerOrientation !== "wall" ? "active" : ""
+              }
+              onClick={() => updateScene({ markerOrientation: "flat" })}
+            >
+              <ScanLine size={14} /> Flat (table/floor)
+            </button>
+            <button
+              type="button"
+              className={
+                project.markerOrientation === "wall" ? "active" : ""
+              }
+              onClick={() => updateScene({ markerOrientation: "wall" })}
+            >
+              <Box size={14} /> Wall (photobooth)
+            </button>
+          </div>
+          <p className="small-note">
+            {project.markerOrientation === "wall"
+              ? "Wall mode: the marker stands upright at the back (like a wall / pull-up stand behind the person). Objects stand on the floor in front. Turn on the reference person (🧍 in the toolbar) and size the tree ~1.05× the person for a 6 ft tree."
+              : "Flat mode: the marker lies flat on a table or floor. Objects stand up off the marker surface."}
+          </p>
+        </div>
+      )}
       <p className="small-note">
         Hidden objects won’t appear in your AR viewer. Keep scenes simple for
         the smoothest mobile experience.

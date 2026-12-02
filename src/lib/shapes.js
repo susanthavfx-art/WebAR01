@@ -89,7 +89,7 @@ function ringOfParts(count, radius, makePart, phase = 0) {
   return parts;
 }
 
-export const SHAPE_CATEGORIES = ["Basics", "Nature", "Space", "Fun"];
+export const SHAPE_CATEGORIES = ["Basics", "Nature", "Space", "Fun", "Holiday"];
 
 export const SHAPES = [
   {
@@ -190,6 +190,128 @@ export const SHAPES = [
       part(cone(0.36, 0.6, 26), "#8cc79a", { position: [0, 1.2, 0] }),
       part(cone(0.24, 0.46, 24), "#a2d6ae", { position: [0, 1.45, 0] }),
     ],
+  },
+  {
+    id: "prim:christmas-tree",
+    name: "Christmas Tree",
+    category: "Holiday",
+    color: "#2f6b3f",
+    bg: "#eaf4ee",
+    height: 6,
+    // A tall, festive tree built for the Christmas photobooth. It is already
+    // ~6 studio-units tall (the marker plane is 5.2 units), so at the default
+    // AR size it stands taller than the marker — and the photobooth "Size"
+    // control pushes it to a real ~6 ft next to the person in frame.
+    build: () => {
+      const tiers = [
+        { r: 1.18, h: 1.9, y: 1.52, c: "#2f6b3f" },
+        { r: 0.94, h: 1.58, y: 2.46, c: "#367c49" },
+        { r: 0.72, h: 1.34, y: 3.38, c: "#3d8c54" },
+        { r: 0.5, h: 1.12, y: 4.24, c: "#479c5e" },
+      ];
+      const ornaments = [
+        ...ringOfParts(6, 0.86, (p, a) => [
+          part(sphere(0.085, 18, 14), "#d6312d", {
+            position: [p[0], 1.18, p[2]],
+            rotation: [0, a, 0],
+            tintable: false,
+            material: { emissive: "#d6312d", emissiveIntensity: 0.3, metalness: 0.2 },
+          }),
+        ]).flat(),
+        ...ringOfParts(5, 0.68, (p, a) => [
+          part(sphere(0.075, 18, 14), "#f5c531", {
+            position: [p[0], 2.12, p[2]],
+            rotation: [0, a, 0],
+            tintable: false,
+            material: { emissive: "#f5c531", emissiveIntensity: 0.35, metalness: 0.35 },
+          }),
+        ]).flat(),
+        ...ringOfParts(4, 0.52, (p, a) => [
+          part(sphere(0.066, 16, 12), "#cfd6e0", {
+            position: [p[0], 2.98, p[2]],
+            rotation: [0, a, 0],
+            tintable: false,
+            material: { metalness: 0.6, roughness: 0.25 },
+          }),
+        ]).flat(),
+        ...ringOfParts(3, 0.36, (p) => [
+          part(sphere(0.056, 14, 12), "#f08a3c", {
+            position: [p[0], 3.86, p[2]],
+            tintable: false,
+            material: { emissive: "#f08a3c", emissiveIntensity: 0.3 },
+          }),
+        ]).flat(),
+      ];
+      // Warm fairy lights dotted along the tier edges so the tree glows in the
+      // camera feed even in dim photobooth lighting.
+      const lights = tiers.flatMap((tier, ti) =>
+        ringOfParts(7 + ti, tier.r * 0.82, (p) => [
+          part(sphere(0.03, 10, 8), "#ffe08a", {
+            position: [p[0], tier.y - tier.h * 0.42, p[2]],
+            tintable: false,
+            material: { emissive: "#ffe08a", emissiveIntensity: 0.9, roughness: 0.4 },
+          }),
+        ]).flat(),
+      );
+      // A couple of small gifts around the base.
+      const gifts = [
+        part(box(0.34, 0.32, 0.34), "#c0392b", { position: [0.62, 0.16, 0.28] }),
+        part(box(0.36, 0.06, 0.36), "#f5cf74", {
+          position: [0.62, 0.16, 0.28],
+          tintable: false,
+        }),
+        part(box(0.06, 0.34, 0.36), "#f5cf74", {
+          position: [0.62, 0.16, 0.28],
+          tintable: false,
+        }),
+        part(box(0.26, 0.24, 0.26), "#2e86c1", {
+          position: [-0.6, 0.12, 0.16],
+        }),
+        part(box(0.28, 0.05, 0.28), "#f5cf74", {
+          position: [-0.6, 0.12, 0.16],
+          tintable: false,
+        }),
+        part(box(0.05, 0.26, 0.28), "#f5cf74", {
+          position: [-0.6, 0.12, 0.16],
+          tintable: false,
+        }),
+      ];
+      return [
+        part(cylinder(0.66, 0.78, 0.16, 36), "#9c2b22", {
+          position: [0, 0.08, 0],
+          tintable: false,
+          material: { roughness: 0.85 },
+        }),
+        part(cylinder(0.15, 0.2, 0.5, 18), "#7a4a28", {
+          position: [0, 0.42, 0],
+          tintable: false,
+          material: { roughness: 0.9 },
+        }),
+        ...tiers.map((tier) =>
+          part(cone(tier.r, tier.h, 30), tier.c, {
+            position: [0, tier.y, 0],
+            material: { roughness: 0.7 },
+          }),
+        ),
+        ...ornaments,
+        ...lights,
+        ...gifts,
+        part(
+          extrude(starShape(5, 0.42, 0.17), 0.1),
+          "#f5c531",
+          {
+            position: [0, 5.04, 0],
+            tintable: false,
+            material: {
+              emissive: "#f5c531",
+              emissiveIntensity: 0.6,
+              metalness: 0.5,
+              roughness: 0.3,
+            },
+          },
+        ),
+      ];
+    },
   },
   {
     id: "prim:flower",

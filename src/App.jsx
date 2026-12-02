@@ -21,6 +21,7 @@ import {
   Move3D,
   Orbit,
   Play,
+  PersonStanding,
   Plus,
   Printer,
   Redo2,
@@ -141,6 +142,7 @@ function CreateStudio() {
   const [tool, setTool] = useState("select");
   const [grid, setGrid] = useState(true);
   const [markerVisible, setMarkerVisible] = useState(false);
+  const [referencePerson, setReferencePerson] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [saveState, setSaveState] = useState("saved");
   const [busyKind, setBusyKind] = useState("");
@@ -182,6 +184,15 @@ function CreateStudio() {
   }, []);
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  // Switching to a wall (photobooth) marker reveals the upright marker guide
+  // and the reference person automatically, so sizing is immediate.
+  useEffect(() => {
+    if (project.markerOrientation === "wall") {
+      setMarkerVisible(true);
+      setReferencePerson(true);
+    }
+  }, [project.markerOrientation]);
 
   const replaceState = useCallback((next) => {
     stateRef.current = next;
@@ -426,6 +437,79 @@ function CreateStudio() {
     setPickCardId(null);
     setInspectorTab("object");
     notify(`${shape.name} added. Drag, resize or recolour it.`);
+  }
+
+  function startChristmasPhotobooth() {
+    const current = stateRef.current;
+    let entry = getActiveEntry(current);
+    let base = current;
+    // Use a fresh empty card so the booth gets its own marker + .mind file.
+    if (!entry || (sceneForEntry(entry, base.scenes)?.objects.length ?? 0) > 0) {
+      const started = startBlankEntry("christmas");
+      if (!started) return;
+      base = started.state;
+      entry = started.entry;
+    }
+    const scene = sceneForEntry(entry, base.scenes);
+    if (!scene) {
+      notify("Could not start a photobooth scene.", "error");
+      return;
+    }
+    if (scene.objects.length + 5 > MAX_OBJECTS) {
+      notify("This card is full. Start a new one first.", "error");
+      return;
+    }
+    // Tree centred on the marker. Its object scale + the AR "Size" control
+    // (default 400% for booths) push it to roughly a 6 ft tree next to a person.
+    const tree = sceneObject("prim:christmas-tree", [0, 0, 0], 1.4);
+    const snowman = sceneObject("prim:snowman", [1.7, 0, 0.5], 0.8);
+    const gift1 = sceneObject("prim:gift", [-1.5, 0, 0.5], 0.9);
+    const gift2 = sceneObject("prim:gift", [1.1, 0, -1.0], 0.6, {
+      color: "#2e86c1",
+    });
+    const star = sceneObject("prim:star", [0, 2.6, 0], 0.7, {
+      color: "#f5c531",
+    });
+
+    const history = getHistory(entry.sceneId);
+    history.past.push(clone(scene));
+    if (history.past.length > 50) history.past.shift();
+    history.future = [];
+
+    const nextScene = {
+      ...scene,
+      title: "Christmas Tree",
+      // The marker goes on a wall / pull-up stand behind the person, so the
+      // tree must stand upright (studio up = real-world up), not lie flat.
+      markerOrientation: "wall",
+      objects: [...scene.objects, tree, snowman, gift1, gift2, star],
+      updatedAt: new Date().toISOString(),
+    };
+    replaceState({
+      ...base,
+      scenes: base.scenes.map((s) =>
+        s.id === nextScene.id ? nextScene : s,
+      ),
+      workspace: {
+        ...base.workspace,
+        title: "Christmas Photobooth",
+        entries: base.workspace.entries.map((e) =>
+          e.id === entry.id ? { ...e, title: "Christmas Tree" } : e,
+        ),
+        sharedTarget: null,
+        trackerSignature: "",
+        updatedAt: new Date().toISOString(),
+      },
+    });
+    setSelectedId(tree.id);
+    setPickCardId(null);
+    setInspectorTab("object");
+    setLibraryOpen(false);
+    setMarkerVisible(true);
+    setReferencePerson(true);
+    notify(
+      "Christmas photobooth scene ready! The upright marker + reference person are shown — size the tree against the person, then upload a marker + .mind in the Markers tab.",
+    );
   }
 
   async function addWebM(event, packedAlpha = false) {
@@ -1325,6 +1409,7 @@ function CreateStudio() {
           ) : libraryTab === "shapes" ? (
             <ShapesLibrary
               onAdd={addShape}
+              onStartPhotobooth={startChristmasPhotobooth}
               uploadedModels={state.workspace.entries.filter((entry) => entry.model?.id).map((entry) => ({
                 id: `upload-${entry.model.id}`,
                 name: entry.title,
@@ -1562,6 +1647,17 @@ function CreateStudio() {
                 <ScanLine size={17} />
               </IconButton>
               <IconButton
+                label={
+                  referencePerson
+                    ? "Hide reference person"
+                    : "Show reference person (height guide)"
+                }
+                className={referencePerson ? "active" : ""}
+                onClick={() => setReferencePerson(!referencePerson)}
+              >
+                <PersonStanding size={17} />
+              </IconButton>
+              <IconButton
                 label="Reset camera view"
                 onClick={() => canvas.current?.reset()}
               >
@@ -1600,6 +1696,8 @@ function CreateStudio() {
               grid={grid}
               markerVisible={markerVisible}
               markerImage={activeMarkerImage}
+              markerOrientation={project.markerOrientation}
+              referencePerson={referencePerson}
               playing={playing}
               showActions={playing}
               onSoundError={(message) =>
@@ -1875,6 +1973,7 @@ function CreateStudio() {
                 updateCard={updateCard}
                 onSelect={selectObject}
                 updateObject={updateObject}
+                updateScene={commitScene}
                 onDelete={deleteSelection}
               />
             )}
