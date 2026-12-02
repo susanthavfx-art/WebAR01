@@ -42,6 +42,11 @@ import {
   X,
 } from "lucide-react";
 import { currentPage } from "./lib/deployment";
+import {
+  THEMES,
+  defaultPhotoboothSettings,
+  validatePhotoboothSettings,
+} from "./lib/photobooth";
 import ShapesLibrary from "./components/ShapesLibrary";
 import StudioCanvas from "./components/StudioCanvas";
 import AnimationTimeline from "./components/AnimationTimeline";
@@ -460,7 +465,7 @@ function CreateStudio() {
       return;
     }
     // Tree centred on the marker. Its object scale + the AR "Size" control
-    // (default 400% for booths) push it to roughly a 6 ft tree next to a person.
+    // (default 500% for booths) push it to roughly a 6 ft tree next to a person.
     const tree = sceneObject("prim:christmas-tree", [0, 0, 0], 1.4);
     const snowman = sceneObject("prim:snowman", [1.7, 0, 0.5], 0.8);
     const gift1 = sceneObject("prim:gift", [-1.5, 0, 0.5], 0.9);
@@ -478,13 +483,22 @@ function CreateStudio() {
 
     const nextScene = {
       ...scene,
-      title: "Christmas Tree",
+      title: "Photobooth Scene",
       // The marker goes on a wall / pull-up stand behind the person, so the
       // tree must stand upright (studio up = real-world up), not lie flat.
       markerOrientation: "wall",
       objects: [...scene.objects, tree, snowman, gift1, gift2, star],
       updatedAt: new Date().toISOString(),
     };
+
+    // Enable the photobooth with the Christmas theme by default (creators can
+    // switch theme + add branding from the Photobooth settings button).
+    const photobooth = validatePhotoboothSettings({
+      ...defaultPhotoboothSettings(),
+      enabled: true,
+      theme: "christmas",
+    });
+
     replaceState({
       ...base,
       scenes: base.scenes.map((s) =>
@@ -492,12 +506,13 @@ function CreateStudio() {
       ),
       workspace: {
         ...base.workspace,
-        title: "Christmas Photobooth",
+        title: "AR Event Photobooth",
         entries: base.workspace.entries.map((e) =>
-          e.id === entry.id ? { ...e, title: "Christmas Tree" } : e,
+          e.id === entry.id ? { ...e, title: "Photobooth Scene" } : e,
         ),
         sharedTarget: null,
         trackerSignature: "",
+        photobooth,
         updatedAt: new Date().toISOString(),
       },
     });
@@ -508,8 +523,44 @@ function CreateStudio() {
     setMarkerVisible(true);
     setReferencePerson(true);
     notify(
-      "Christmas photobooth scene ready! The upright marker + reference person are shown — size the tree against the person, then upload a marker + .mind in the Markers tab.",
+      "Event photobooth ready! Upright marker + reference person shown. Open Photobooth settings to pick a theme & add your branding.",
     );
+  }
+
+  function updatePhotobooth(patch) {
+    const current = stateRef.current;
+    const existing =
+      current.workspace.photobooth || defaultPhotoboothSettings();
+    const next = validatePhotoboothSettings({
+      ...existing,
+      ...patch,
+      branding: { ...existing.branding, ...(patch.branding || {}) },
+    });
+    updateWorkspace({ photobooth: next });
+  }
+
+  async function uploadBrandingLogo(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!/\.(png|jpe?g|webp)$/i.test(file.name)) {
+      notify("Choose a PNG, JPG or WEBP logo.", "error");
+      return;
+    }
+    if (!file.size || file.size > 5 * 1024 * 1024) {
+      notify("Choose a logo under 5 MB.", "error");
+      return;
+    }
+    setBusyKind("logo");
+    try {
+      const record = await saveLocalFile(file, "logo");
+      updatePhotobooth({ branding: { logo: record.ref } });
+      notify("Logo added to your photobooth photos.");
+    } catch (err) {
+      notify(err?.message || "Could not upload logo.", "error");
+    } finally {
+      setBusyKind("");
+    }
   }
 
   async function addWebM(event, packedAlpha = false) {
@@ -1065,6 +1116,17 @@ function CreateStudio() {
             </IconButton>
           </div>
           <span className="toolbar-divider" />
+          <button
+            type="button"
+            className={`button secondary photobooth-settings-button ${
+              state.workspace.photobooth?.enabled ? "active" : ""
+            }`}
+            onClick={() => setDialog("photobooth")}
+            title="Theme & photo branding"
+          >
+            <Sparkles size={15} />
+            <span>Photobooth</span>
+          </button>
           <button
             type="button"
             className={`button save-button ${saveState === "error" ? "storage-error" : ""}`}
@@ -2212,6 +2274,172 @@ function CreateStudio() {
               onClick={resetAllWorkspace}
             >
               <RotateCcw size={15} /> Clear all &amp; start a new set
+            </button>
+            <button
+              type="button"
+              className="button primary full"
+              onClick={() => setDialog(null)}
+            >
+              Done
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {dialog === "photobooth" && (
+        <Modal
+          label="Photobooth settings"
+          className="photobooth-modal"
+          onClose={() => setDialog(null)}
+        >
+          <div className="modal-heading">
+            <span className="eyebrow">
+              <Sparkles size={14} /> EVENT PHOTOBOOTH
+            </span>
+            <h2>Theme &amp; photo branding</h2>
+            <p>
+              Pick a seasonal theme and add your client's branding. Every
+              captured photo gets the theme frame, effects, and your logo,
+              event name &amp; date — with "Powered by WonderLab AR" at the
+              bottom.
+            </p>
+          </div>
+
+          <section className="photobooth-section">
+            <strong>1. Theme</strong>
+            <div className="theme-grid">
+              {THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`theme-card ${
+                    (state.workspace.photobooth?.theme || "christmas") === t.id
+                      ? "active"
+                      : ""
+                  }`}
+                  onClick={() => updatePhotobooth({ theme: t.id })}
+                >
+                  <span className="theme-emoji">{t.emoji}</span>
+                  <span>{t.name}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="photobooth-section">
+            <strong>2. Photo branding</strong>
+            <label className="pb-field">
+              <span>Event title</span>
+              <input
+                type="text"
+                maxLength={60}
+                placeholder="e.g. Annual Sales Gala 2026"
+                value={state.workspace.photobooth?.branding?.eventTitle || ""}
+                onChange={(e) =>
+                  updatePhotobooth({ branding: { eventTitle: e.target.value } })
+                }
+              />
+            </label>
+            <label className="pb-field">
+              <span>Company / client name</span>
+              <input
+                type="text"
+                maxLength={60}
+                placeholder="e.g. Acme Corp"
+                value={state.workspace.photobooth?.branding?.companyName || ""}
+                onChange={(e) =>
+                  updatePhotobooth({ branding: { companyName: e.target.value } })
+                }
+              />
+            </label>
+            <label className="pb-field">
+              <span>Event date</span>
+              <input
+                type="text"
+                maxLength={40}
+                placeholder="e.g. 25 December 2026"
+                value={state.workspace.photobooth?.branding?.eventDate || ""}
+                onChange={(e) =>
+                  updatePhotobooth({ branding: { eventDate: e.target.value } })
+                }
+              />
+            </label>
+            <label className="pb-field pb-logo-field">
+              <span>Company logo (PNG/JPG, transparent PNG best)</span>
+              <div className="pb-logo-row">
+                {state.workspace.photobooth?.branding?.logo &&
+                  resolveResourceUrl(
+                    state.workspace.photobooth.branding.logo,
+                  ) && (
+                    <img
+                      className="pb-logo-preview"
+                      src={resolveResourceUrl(
+                        state.workspace.photobooth.branding.logo,
+                      )}
+                      alt="Logo preview"
+                    />
+                  )}
+                <label
+                  className={`button secondary ${busyKind === "logo" ? "disabled" : ""}`}
+                >
+                  {busyKind === "logo" ? (
+                    <LoaderCircle size={15} className="spin" />
+                  ) : (
+                    <Upload size={15} />
+                  )}
+                  <span>
+                    {state.workspace.photobooth?.branding?.logo
+                      ? "Replace logo"
+                      : "Upload logo"}
+                  </span>
+                  <input
+                    type="file"
+                    className="visually-hidden"
+                    accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                    disabled={busyKind === "logo"}
+                    onChange={uploadBrandingLogo}
+                  />
+                </label>
+                {state.workspace.photobooth?.branding?.logo && (
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() =>
+                      updatePhotobooth({ branding: { logo: null } })
+                    }
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </label>
+            <label className="pb-toggle">
+              <input
+                type="checkbox"
+                checked={state.workspace.photobooth?.branding?.poweredBy !== false}
+                onChange={(e) =>
+                  updatePhotobooth({ branding: { poweredBy: e.target.checked } })
+                }
+              />
+              <span>Show "Powered by WonderLab AR" on photos</span>
+            </label>
+          </section>
+
+          <div className="workspace-modal-actions">
+            <button
+              type="button"
+              className={`button ${
+                state.workspace.photobooth?.enabled ? "secondary" : "primary"
+              } full`}
+              onClick={() =>
+                updatePhotobooth({
+                  enabled: !state.workspace.photobooth?.enabled,
+                })
+              }
+            >
+              {state.workspace.photobooth?.enabled
+                ? "Disable photobooth"
+                : "Enable photobooth"}
             </button>
             <button
               type="button"

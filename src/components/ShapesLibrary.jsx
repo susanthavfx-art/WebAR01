@@ -147,10 +147,10 @@ export default function ShapesLibrary({
           onClick={onStartPhotobooth}
           disabled={disabled}
         >
-          <span className="christmas-starter-emoji">🎄</span>
+          <span className="christmas-starter-emoji">📸</span>
           <span className="christmas-starter-copy">
-            <strong>Christmas Photobooth</strong>
-            <small>Big 6 ft tree · snow · photo capture</small>
+            <strong>Event Photobooth</strong>
+            <small>Big props · theme effects · photo capture + branding</small>
           </span>
         </button>
       )}
