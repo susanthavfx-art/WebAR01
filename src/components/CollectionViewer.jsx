@@ -105,10 +105,31 @@ export default function CollectionViewer() {
 
 function photoboothConfig(collection) {
   const pb = collection.photobooth;
-  if (!pb?.enabled) return null;
-  const theme = findTheme(pb.theme);
-  return { theme, branding: pb.branding || {} };
+  if (pb?.enabled) {
+    const theme = findTheme(pb.theme);
+    return { theme, branding: pb.branding || {} };
+  }
+  // Fallback detection: even without explicit photobooth settings, a scene
+  // built for a wall marker (or containing the Christmas tree prop) is a
+  // photobooth. Without this, the AR "Size" defaults to 1× and life-size
+  // props come out tiny (~1 ft) instead of ~6 ft next to a person.
+  const looksLikeBooth = collection.cards.some(
+    (card) =>
+      card.scene?.markerOrientation === "wall" ||
+      card.scene?.objects?.some((o) => o.assetId === "prim:christmas-tree"),
+  );
+  if (looksLikeBooth) {
+    return { theme: findTheme("christmas"), branding: {} };
+  }
+  return null;
 }
+
+// MindAR normalises the marker so 1 AR unit = 1 printed marker-width. The
+// studio marker plane is STUDIO_MARKER_UNITS across, so studio content is
+// mapped into AR with  groupScale = uiSize / STUDIO_MARKER_UNITS.
+// A life-size photobooth prop (~6 ft next to a person) needs uiSize ≈ 5–6.
+export const STUDIO_MARKER_UNITS = 5.2;
+const PHOTOBOOTH_DEFAULT_SCALE = 5;
 
 function CollectionExperience({ collection }) {
   const booth = photoboothConfig(collection);
@@ -127,7 +148,9 @@ function CollectionExperience({ collection }) {
   const [tips, setTips] = useState(false);
   // A photobooth starts objects large (≈ a person's height) so the first frame
   // already looks like a 6 ft booth; fine-tune with the Size control.
-  const [scale, setScale] = useState(() => (isPhotobooth ? 5 : 1));
+  const [scale, setScale] = useState(() =>
+    isPhotobooth ? PHOTOBOOTH_DEFAULT_SCALE : 1,
+  );
   const [looping, setLooping] = useState({});
   const [soundError, setSoundError] = useState("");
   const [photoMode, setPhotoMode] = useState(isPhotobooth);
@@ -166,7 +189,7 @@ function CollectionExperience({ collection }) {
 
   useEffect(() => {
     if (runtime.current?.content) {
-      runtime.current.content.scale.setScalar(scale / 5.2);
+      runtime.current.content.scale.setScalar(scale / STUDIO_MARKER_UNITS);
     }
   }, [scale]);
 
@@ -330,7 +353,7 @@ function CollectionExperience({ collection }) {
         } else {
           group.rotation.x = Math.PI / 2;
         }
-        group.scale.setScalar(scaleRef.current / 5.2);
+        group.scale.setScalar(scaleRef.current / STUDIO_MARKER_UNITS);
         anchor.group.add(group);
         state.content = group;
         state.anchor = anchor;
@@ -890,7 +913,7 @@ function CollectionExperience({ collection }) {
             <input
               type="range"
               min="0.5"
-              max="6"
+              max="8"
               step="0.1"
               value={scale}
               aria-label="Object size"
@@ -898,12 +921,22 @@ function CollectionExperience({ collection }) {
             />
             <IconButton
               label="Make objects bigger"
-              disabled={scale >= 6}
-              onClick={() => setScale((v) => Math.min(6, +(v + 0.1).toFixed(2)))}
+              disabled={scale >= 8}
+              onClick={() => setScale((v) => Math.min(8, +(v + 0.1).toFixed(2)))}
             >
               <Plus size={17} />
             </IconButton>
             <span>{Math.round(scale * 100)}%</span>
+            {isPhotobooth && (
+              <button
+                type="button"
+                className="ar-life-size"
+                onClick={() => setScale(PHOTOBOOTH_DEFAULT_SCALE)}
+                title="Reset to a life-size prop (~6 ft with an A4 marker)"
+              >
+                Life-size
+              </button>
+            )}
           </div>
         </div>
       </main>
@@ -990,8 +1023,12 @@ function CollectionExperience({ collection }) {
                 </li>
               </ol>
               <p>
-                Too big or small? Use the <strong>Size</strong> slider at the
-                bottom to match the printed marker.
+                Too big or small in the camera? The real height depends on your
+                <strong> printed marker size</strong> — a bigger printed marker
+                makes everything bigger. Use the <strong>Size</strong> slider at
+                the bottom (or tap <strong>Life-size</strong>) to match: roughly
+                500% gives a ~6 ft prop with an A4 marker, less for a larger
+                print.
               </p>
             </div>
           )}
