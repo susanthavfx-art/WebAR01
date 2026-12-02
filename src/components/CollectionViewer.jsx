@@ -9,6 +9,7 @@ import {
   Camera,
   Check,
   ChevronRight,
+  CircleStop,
   Download,
   HelpCircle,
   LoaderCircle,
@@ -16,6 +17,7 @@ import {
   Plus,
   ShieldCheck,
   Sparkles,
+  Video,
 } from "lucide-react";
 import StudioCanvas from "./StudioCanvas";
 import { IconButton, Logo } from "./UI";
@@ -156,6 +158,9 @@ function CollectionExperience({ collection }) {
   const [photoMode, setPhotoMode] = useState(isPhotobooth);
   const [captureFlash, setCaptureFlash] = useState(false);
   const [capturedPhoto, setCapturedPhoto] = useState(null);
+  const [videoRecording, setVideoRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [capturedVideo, setCapturedVideo] = useState(null);
 
   const cameraHost = useRef(null);
   const runtime = useRef(null);
@@ -167,6 +172,11 @@ function CollectionExperience({ collection }) {
   const overlayCanvasRef = useRef(null);
   const captureRequestRef = useRef(0);
   const brandingLogoRef = useRef(null);
+  // Video recording pipeline refs (kept outside React render loop).
+  const videoRecorderRef = useRef(null);
+  const recordCanvasRef = useRef(null);
+  const recordChunksRef = useRef([]);
+  const recordTimerRef = useRef(null);
 
   // Preload the company logo for the branding overlay (async, cached).
   useEffect(() => {
@@ -216,6 +226,91 @@ function CollectionExperience({ collection }) {
       if (capturedPhoto) URL.revokeObjectURL(capturedPhoto);
     };
   }, [capturedPhoto]);
+
+  useEffect(() => {
+    return () => {
+      if (capturedVideo) URL.revokeObjectURL(capturedVideo);
+    };
+  }, [capturedVideo]);
+
+  // Start / stop video recording. The composite canvas is drawn every AR frame
+  // while recording (see the animation loop), captured via captureStream() and
+  // recorded with MediaRecorder into a single webm/mp4 blob.
+  function startVideoRecording() {
+    if (videoRecording) return;
+    const video = runtime.current?.video;
+    const vw = video?.videoWidth;
+    const vh = video?.videoHeight;
+    if (!vw || !vh) {
+      setSoundError(
+        "Camera isn't ready yet — wait for the marker to be found, then record.",
+      );
+      return;
+    }
+    let canvas = recordCanvasRef.current;
+    if (!canvas) {
+      canvas = document.createElement("canvas");
+      recordCanvasRef.current = canvas;
+    }
+    canvas.width = vw;
+    canvas.height = vh;
+    const stream = canvas.captureStream(30);
+    // Try a few mime types the phone browsers actually support.
+    const candidates = [
+      "video/webm;codecs=vp9",
+      "video/webm;codecs=vp8",
+      "video/webm",
+      "video/mp4",
+    ];
+    const mimeType = candidates.find(
+      (t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t),
+    );
+    if (!mimeType || !window.MediaRecorder) {
+      setSoundError("Video recording isn't supported on this browser.");
+      return;
+    }
+    recordChunksRef.current = [];
+    const recorder = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: 6_000_000,
+    });
+    recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size) recordChunksRef.current.push(event.data);
+    };
+    recorder.onstop = () => {
+      const chunks = recordChunksRef.current;
+      recordChunksRef.current = [];
+      if (!chunks.length) return;
+      const blob = new Blob(chunks, {
+        type: mimeType.startsWith("video/mp4") ? "video/mp4" : "video/webm",
+      });
+      setCapturedVideo((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(blob);
+      });
+    };
+    recorder.start();
+    videoRecorderRef.current = recorder;
+    setVideoRecording(true);
+    setRecordSeconds(0);
+    const startedAt = performance.now();
+    recordTimerRef.current = window.setInterval(() => {
+      setRecordSeconds(Math.floor((performance.now() - startedAt) / 1000));
+    }, 250);
+  }
+
+  function stopVideoRecording() {
+    const recorder = videoRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      recorder.stop();
+    }
+    videoRecorderRef.current = null;
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    setVideoRecording(false);
+  }
 
   function playCurrent(object, action) {
     const state = runtime.current;
@@ -331,6 +426,17 @@ function CollectionExperience({ collection }) {
       cameraHost.current?.removeEventListener("pointerdown", tapStart);
       cameraHost.current?.removeEventListener("pointerup", tapEnd);
       stopAllSounds();
+      // Stop any in-progress video recording when leaving the AR camera.
+      try {
+        const rec = videoRecorderRef.current;
+        if (rec && rec.state !== "inactive") rec.stop();
+      } catch {}
+      videoRecorderRef.current = null;
+      if (recordTimerRef.current) {
+        clearInterval(recordTimerRef.current);
+        recordTimerRef.current = null;
+      }
+      setVideoRecording(false);
       if (runtime.current === state) runtime.current = null;
     };
 
@@ -511,6 +617,8 @@ function CollectionExperience({ collection }) {
           cleanup();
           return;
         }
+        // Expose the live video element so the photo/video capture can read it.
+        state.video = mindar.video;
         setReady(true);
         setLoading("");
 
@@ -643,6 +751,53 @@ function CollectionExperience({ collection }) {
             }
             setCaptureFlash(true);
             window.setTimeout(() => setCaptureFlash(false), 240);
+          }
+
+          // Video recording: composite every frame (camera video + 3D + theme
+          // particles + frame + branding) onto the record canvas whose stream
+          // the MediaRecorder is capturing. Synchronous after render so the
+          // WebGL drawing buffer is still valid, same as the photo capture.
+          if (videoRecorderRef.current?.state === "recording") {
+            const canvas = recordCanvasRef.current;
+            const videoEl = mindar.video;
+            const glEl = mindar.renderer.domElement;
+            if (canvas && videoEl?.videoWidth && videoEl?.videoHeight && glEl) {
+              try {
+                const rctx = canvas.getContext("2d");
+                rctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+                rctx.drawImage(glEl, 0, 0, canvas.width, canvas.height);
+                if (photoModeRef.current) {
+                  if (overlayCanvasRef.current && theme?.particle) {
+                    rctx.drawImage(
+                      overlayCanvasRef.current,
+                      0,
+                      0,
+                      canvas.width,
+                      canvas.height,
+                    );
+                  }
+                  drawThemeFrame(rctx, canvas.width, canvas.height, theme);
+                  drawBanner(rctx, canvas.width, canvas.height, theme, "");
+                  if (
+                    branding &&
+                    (branding.companyName ||
+                      branding.eventTitle ||
+                      branding.eventDate ||
+                      branding.poweredBy !== false)
+                  ) {
+                    drawBranding(
+                      rctx,
+                      canvas.width,
+                      canvas.height,
+                      branding,
+                      brandingLogoRef.current,
+                    ).catch(() => {});
+                  }
+                }
+              } catch {
+                /* skip a frame */
+              }
+            }
           }
         });
       } catch (e) {
@@ -851,21 +1006,42 @@ function CollectionExperience({ collection }) {
               <Sparkles size={16} />
               <span>{photoMode ? "Frame on" : "Frame off"}</span>
             </button>
-            <button
-              type="button"
-              className="shutter"
-              disabled={!active}
-              aria-label="Take a photo"
-              onClick={() => {
-                captureRequestRef.current += 1;
-              }}
-            >
-              <Aperture size={26} />
-            </button>
+            <div className="shutter-row">
+              <button
+                type="button"
+                className="shutter photo-shutter"
+                disabled={!active || videoRecording}
+                aria-label="Take a photo"
+                onClick={() => {
+                  captureRequestRef.current += 1;
+                }}
+              >
+                <Aperture size={24} />
+              </button>
+              <button
+                type="button"
+                className={`shutter video-shutter ${
+                  videoRecording ? "recording" : ""
+                }`}
+                disabled={!active}
+                aria-label={
+                  videoRecording ? "Stop video recording" : "Record a video"
+                }
+                onClick={() =>
+                  videoRecording ? stopVideoRecording() : startVideoRecording()
+                }
+              >
+                {videoRecording ? <CircleStop size={22} /> : <Video size={22} />}
+              </button>
+            </div>
             <div className="photo-hint">
-              {active ? (
+              {videoRecording ? (
+                <span className="rec-counter">
+                  ● REC {String(recordSeconds).padStart(2, "0")}s
+                </span>
+              ) : active ? (
                 <>
-                  <Camera size={13} /> Tap to snap
+                  <Camera size={13} /> Photo · <Video size={13} /> Video
                 </>
               ) : (
                 "Find the marker"
@@ -890,6 +1066,32 @@ function CollectionExperience({ collection }) {
                 onClick={() => setCapturedPhoto(null)}
               >
                 Retake
+              </button>
+            </div>
+          </div>
+        )}
+        {capturedVideo && (
+          <div className="capture-preview" role="dialog" aria-label="Your video">
+            <video src={capturedVideo} controls autoPlay playsInline />
+            <div className="capture-preview-actions">
+              <a
+                className="button primary"
+                href={capturedVideo}
+                download={`ar-photobooth-${Date.now()}.${
+                  capturedVideo.startsWith("data:video/mp4") ||
+                  capturedVideo.includes(".mp4")
+                    ? "mp4"
+                    : "webm"
+                }`}
+              >
+                <Download size={16} /> Save video
+              </a>
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => setCapturedVideo(null)}
+              >
+                Record again
               </button>
             </div>
           </div>
