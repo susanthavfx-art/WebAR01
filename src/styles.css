@@ -3584,6 +3584,102 @@ input::-webkit-inner-spin-button {
   color: #cfe6d6;
 }
 
+/* Photobooth settings button in toolbar */
+.photobooth-settings-button.active {
+  background: #f2edff;
+  border-color: #9878e2;
+  color: #6a4cc4;
+}
+
+/* Photobooth settings modal */
+.photobooth-modal .modal-heading {
+  margin-bottom: 14px;
+}
+.photobooth-section {
+  margin: 14px 0;
+}
+.photobooth-section > strong {
+  display: block;
+  font-size: 13px;
+  color: #3c2e55;
+  margin-bottom: 10px;
+}
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: #6b5b7e;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.theme-card .theme-emoji {
+  font-size: 24px;
+  line-height: 1;
+}
+.theme-card.active {
+  border-color: #9878e2;
+  background: #f2edff;
+  color: #6a4cc4;
+  box-shadow: 0 0 0 2px rgba(152, 120, 226, 0.18);
+}
+.pb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.pb-field > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b5b7e;
+}
+.pb-field input[type="text"] {
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.pb-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pb-logo-preview {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+}
+.pb-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #6b5b7e;
+  margin-top: 6px;
+  cursor: pointer;
+}
+.pb-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: #9878e2;
+}
+
 /* === Christmas photobooth === */
 .ar-snow {
   position: absolute;

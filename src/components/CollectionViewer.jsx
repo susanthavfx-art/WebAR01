@@ -15,7 +15,6 @@ import {
   Minus,
   Plus,
   ShieldCheck,
-  Snowflake,
   Sparkles,
 } from "lucide-react";
 import StudioCanvas from "./StudioCanvas";
@@ -42,6 +41,13 @@ import {
 import { loadCollectionFromLocation } from "../lib/workspace";
 import { resolveResourceUrl } from "../lib/local-files";
 import { APP_BASE } from "../lib/deployment";
+import {
+  findTheme,
+  startParticleOverlay,
+  drawThemeFrame,
+  drawBanner,
+  drawBranding,
+} from "../lib/photobooth";
 
 function LoadingScreen() {
   return (
@@ -97,63 +103,18 @@ export default function CollectionViewer() {
   return <CollectionExperience collection={result.collection} />;
 }
 
-function hasChristmasTree(collection) {
-  return collection.cards.some((card) =>
-    card.scene?.objects?.some(
-      (object) => object.assetId === "prim:christmas-tree",
-    ),
-  );
-}
-
-// Draws the festive photobooth frame, "Merry Christmas" banner and the project
-// title onto a captured photo so the downloaded JPEG looks like a real booth
-// shot, not just a raw camera frame.
-function drawFestiveOverlay(ctx, w, h, title) {
-  const inset = Math.round(Math.min(w, h) * 0.035);
-  const line = Math.max(4, Math.round(Math.min(w, h) * 0.012));
-  // Holly-green + red double border.
-  ctx.strokeStyle = "#1f5d33";
-  ctx.lineWidth = line;
-  ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
-  ctx.strokeStyle = "#c0392b";
-  ctx.lineWidth = Math.max(2, line * 0.5);
-  ctx.strokeRect(
-    inset + line,
-    inset + line,
-    w - (inset + line) * 2,
-    h - (inset + line) * 2,
-  );
-
-  const bannerH = Math.round(h * 0.1);
-  const gradient = ctx.createLinearGradient(0, 0, 0, bannerH);
-  gradient.addColorStop(0, "rgba(20,12,28,0.86)");
-  gradient.addColorStop(1, "rgba(20,12,28,0)");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, w, bannerH);
-
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "#ffe9b3";
-  const titleSize = Math.round(h * 0.052);
-  ctx.font = `700 ${titleSize}px "DM Sans", "Noto Sans Sinhala", system-ui, sans-serif`;
-  ctx.fillText("Merry Christmas", w / 2, bannerH * 0.42);
-
-  const sub = String(title || "").slice(0, 48);
-  if (sub) {
-    ctx.fillStyle = "#e0cde9";
-    ctx.font = `500 ${Math.round(h * 0.024)}px "DM Sans", system-ui, sans-serif`;
-    ctx.fillText(sub, w / 2, bannerH * 0.78);
-  }
-
-  // Small bottom credit.
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "rgba(255,233,179,0.9)";
-  ctx.font = `500 ${Math.round(h * 0.022)}px "DM Sans", system-ui, sans-serif`;
-  ctx.fillText("WonderLab AR Photobooth", w / 2, h - inset - line - 6);
+function photoboothConfig(collection) {
+  const pb = collection.photobooth;
+  if (!pb?.enabled) return null;
+  const theme = findTheme(pb.theme);
+  return { theme, branding: pb.branding || {} };
 }
 
 function CollectionExperience({ collection }) {
-  const isPhotobooth = hasChristmasTree(collection);
+  const booth = photoboothConfig(collection);
+  const isPhotobooth = !!booth;
+  const theme = booth?.theme;
+  const branding = booth?.branding;
   const [mode, setMode] = useState(() =>
     collection.autoStartCamera ? "ar" : "intro",
   );
@@ -164,8 +125,8 @@ function CollectionExperience({ collection }) {
   const [selectedId, setSelectedId] = useState(collection.cards[0].id);
   const [openCard, setOpenCard] = useState(null);
   const [tips, setTips] = useState(false);
-  // A Christmas photobooth starts the tree large (≈ a person's height) so the
-  // first frame already looks like a 6 ft booth; fine-tune with the Size control.
+  // A photobooth starts objects large (≈ a person's height) so the first frame
+  // already looks like a 6 ft booth; fine-tune with the Size control.
   const [scale, setScale] = useState(() => (isPhotobooth ? 5 : 1));
   const [looping, setLooping] = useState({});
   const [soundError, setSoundError] = useState("");
@@ -180,8 +141,23 @@ function CollectionExperience({ collection }) {
   scaleRef.current = scale;
   const photoModeRef = useRef(photoMode);
   photoModeRef.current = photoMode;
-  const snowCanvasRef = useRef(null);
+  const overlayCanvasRef = useRef(null);
   const captureRequestRef = useRef(0);
+  const brandingLogoRef = useRef(null);
+
+  // Preload the company logo for the branding overlay (async, cached).
+  useEffect(() => {
+    brandingLogoRef.current = null;
+    if (!branding?.logo) return;
+    const url = resolveResourceUrl(branding.logo);
+    if (!url) return;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      brandingLogoRef.current = img;
+    };
+    img.src = url;
+  }, [branding?.logo]);
 
   const active = collection.cards.find((card) => card.id === activeId);
   const selected =
@@ -200,64 +176,17 @@ function CollectionExperience({ collection }) {
     return () => clearTimeout(timer);
   }, [soundError]);
 
-  // Festive snowfall drawn on a transparent canvas over the camera feed. Only
-  // runs while photobooth (photo) mode is on, and the same canvas is composited
-  // into the captured photo.
+  // Theme particle effect (snow, confetti, hearts, lanterns…) drawn on a
+  // transparent canvas over the camera feed while photo mode is on. The same
+  // canvas is composited into the captured photo.
   useEffect(() => {
-    if (mode !== "ar" || !photoMode) return;
-    const canvas = snowCanvasRef.current;
+    if (mode !== "ar" || !photoMode || !theme?.particle) return;
+    const canvas = overlayCanvasRef.current;
     const host = cameraHost.current;
     if (!canvas || !host) return;
-    const ctx = canvas.getContext("2d");
-    let flakes = [];
-    let raf;
-    const resize = () => {
-      canvas.width = host.clientWidth;
-      canvas.height = host.clientHeight;
-      const count = Math.max(
-        50,
-        Math.round((canvas.width * canvas.height) / 9000),
-      );
-      flakes = Array.from({ length: count }, () => ({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        r: 1 + Math.random() * 3.2,
-        s: 18 + Math.random() * 52,
-        drift: Math.random() * Math.PI * 2,
-        a: 0.4 + Math.random() * 0.5,
-      }));
-    };
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(host);
-    let prev = performance.now();
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const now = performance.now();
-      const dt = Math.min(0.05, (now - prev) / 1000);
-      prev = now;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      for (const f of flakes) {
-        f.y += f.s * dt;
-        f.x += Math.sin(now / 1000 + f.drift) * 0.5;
-        if (f.y > canvas.height + 4) {
-          f.y = -4;
-          f.x = Math.random() * canvas.width;
-        }
-        ctx.globalAlpha = f.a;
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-    };
-    tick();
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-    };
-  }, [mode, photoMode]);
+    const stop = startParticleOverlay(canvas, host, theme);
+    return stop;
+  }, [mode, photoMode, theme]);
 
   useEffect(() => {
     return () => {
@@ -639,9 +568,10 @@ function CollectionExperience({ collection }) {
           }
           mindar.renderer.render(mindar.scene, mindar.camera);
 
-          // Photobooth capture: composites the live camera video, the 3D tree
-          // and the festive overlay into one JPEG. Done synchronously right
-          // after render so the WebGL drawing buffer is still valid.
+          // Photobooth capture: composites the live camera video, the 3D
+          // models, the theme particles, frame + banner + branding into one
+          // JPEG. Done synchronously right after render so the WebGL drawing
+          // buffer is still valid.
           if (lastCaptureReq !== captureRequestRef.current) {
             lastCaptureReq = captureRequestRef.current;
             try {
@@ -656,16 +586,34 @@ function CollectionExperience({ collection }) {
                 const ctx = out.getContext("2d");
                 ctx.drawImage(video, 0, 0, vw, vh);
                 ctx.drawImage(gl, 0, 0, vw, vh);
-                if (photoModeRef.current && snowCanvasRef.current) {
-                  ctx.drawImage(snowCanvasRef.current, 0, 0, vw, vh);
-                }
                 if (photoModeRef.current) {
-                  drawFestiveOverlay(ctx, vw, vh, collection.title);
+                  if (overlayCanvasRef.current && theme?.particle) {
+                    ctx.drawImage(overlayCanvasRef.current, 0, 0, vw, vh);
+                  }
+                  drawThemeFrame(ctx, vw, vh, theme);
+                  drawBanner(ctx, vw, vh, theme, "");
                 }
-                out.toBlob((blob) => {
-                  if (disposed || !blob) return;
-                  setCapturedPhoto(URL.createObjectURL(blob));
-                }, "image/jpeg", 0.92);
+                const finish = () => {
+                  if (disposed) return;
+                  out.toBlob((blob) => {
+                    if (disposed || !blob) return;
+                    setCapturedPhoto(URL.createObjectURL(blob));
+                  }, "image/jpeg", 0.92);
+                };
+                if (
+                  photoModeRef.current &&
+                  branding &&
+                  (branding.companyName ||
+                    branding.eventTitle ||
+                    branding.eventDate ||
+                    branding.poweredBy !== false)
+                ) {
+                  drawBranding(ctx, vw, vh, branding, brandingLogoRef.current)
+                    .then(finish)
+                    .catch(finish);
+                } else {
+                  finish();
+                }
               }
             } catch {
               /* capture failed this frame; the user can tap again */
@@ -721,8 +669,8 @@ function CollectionExperience({ collection }) {
     return (
       <main className={`ar-experience ${isPhotobooth ? "is-photobooth" : ""}`}>
         <div ref={cameraHost} className="ar-camera" />
-        {photoMode && (
-          <canvas ref={snowCanvasRef} className="ar-snow" aria-hidden="true" />
+        {photoMode && theme?.particle && (
+          <canvas ref={overlayCanvasRef} className="ar-snow" aria-hidden="true" />
         )}
         {photoMode && ready && active && (
           <div className="photobooth-frame" aria-hidden="true">
@@ -732,11 +680,11 @@ function CollectionExperience({ collection }) {
             <i className="corner br" />
           </div>
         )}
-        {photoMode && ready && active && (
+        {photoMode && ready && active && theme?.banner?.text && (
           <div className="photobooth-banner">
-            <Snowflake size={15} />
-            <span>Merry Christmas</span>
-            <Snowflake size={15} />
+            <span>{theme.emoji}</span>
+            <span>{theme.banner.text}</span>
+            <span>{theme.emoji}</span>
           </div>
         )}
         {captureFlash && <div className="capture-flash" aria-hidden="true" />}
@@ -875,16 +823,16 @@ function CollectionExperience({ collection }) {
               className={`photo-toggle ${photoMode ? "active" : ""}`}
               onClick={() => setPhotoMode((v) => !v)}
               aria-pressed={photoMode}
-              aria-label="Toggle Christmas frame and snow"
+              aria-label="Toggle photo frame and effects"
             >
-              <Snowflake size={16} />
+              <Sparkles size={16} />
               <span>{photoMode ? "Frame on" : "Frame off"}</span>
             </button>
             <button
               type="button"
               className="shutter"
               disabled={!active}
-              aria-label="Take a Christmas photo"
+              aria-label="Take a photo"
               onClick={() => {
                 captureRequestRef.current += 1;
               }}
@@ -904,12 +852,12 @@ function CollectionExperience({ collection }) {
         )}
         {capturedPhoto && (
           <div className="capture-preview" role="dialog" aria-label="Your photo">
-            <img src={capturedPhoto} alt="Your Christmas photobooth photo" />
+            <img src={capturedPhoto} alt="Your event photobooth photo" />
             <div className="capture-preview-actions">
               <a
                 className="button primary"
                 href={capturedPhoto}
-                download={`christmas-photobooth-${Date.now()}.jpg`}
+                download={`ar-photobooth-${Date.now()}.jpg`}
               >
                 <Download size={16} /> Save photo
               </a>
@@ -1019,14 +967,14 @@ function CollectionExperience({ collection }) {
           {isPhotobooth && (
             <div className="photobooth-setup-card">
               <strong>
-                <Snowflake size={15} /> How your Christmas photobooth works
+                <Sparkles size={15} /> How your AR event photobooth works
               </strong>
               <ol>
                 <li>
                   Print the marker and place it on a <strong>wall</strong> or a
                   pull-up stand <strong>behind</strong> where people will stand.
-                  Keep its bottom edge near the floor so the tree stands on the
-                  ground.
+                  Keep its bottom edge near the floor so the 3D content stands
+                  on the ground.
                 </li>
                 <li>
                   Mark a “stand here” spot on the floor in front of the marker.
@@ -1037,14 +985,13 @@ function CollectionExperience({ collection }) {
                   visible).
                 </li>
                 <li>
-                  The tree &amp; decorations appear around them. Tap{" "}
+                  The 3D models &amp; theme effects appear around them. Tap{" "}
                   <Aperture size={12} /> to snap a photo, then <strong>Save</strong>.
                 </li>
               </ol>
               <p>
                 Too big or small? Use the <strong>Size</strong> slider at the
-                bottom to match the printed marker — about 600% gives a ~6 ft
-                tree next to a person with an A4 marker.
+                bottom to match the printed marker.
               </p>
             </div>
           )}
