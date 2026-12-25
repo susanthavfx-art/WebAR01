@@ -3312,6 +3312,79 @@ input::-webkit-inner-spin-button {
   line-height: 1.5;
   color: #947da5;
 }
+
+/* Simplified QR landing page */
+.viewer-main.viewer-guide {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 34px 20px 60px;
+}
+.viewer-guide-card {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px 26px 22px;
+  background: #fff;
+  border: 1px solid #efe4f6;
+  border-radius: 20px;
+  box-shadow: 0 14px 44px #6b4a7a12;
+}
+.viewer-guide-card .eyebrow {
+  color: #81609a;
+  font-size: 8px;
+}
+.viewer-guide-card h1 {
+  font-size: 26px;
+  line-height: 1.3;
+  color: #87669d;
+  letter-spacing: -0.5px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.viewer-guide-card .viewer-description {
+  margin: 0;
+  max-width: none;
+  font-size: 11px;
+}
+.viewer-guide-card .viewer-start {
+  margin: 2px 0 4px;
+}
+.viewer-steps-card {
+  background: linear-gradient(135deg, #f5edff, #fdf7ff);
+  border: 1px solid #e6d5f6;
+  border-radius: 14px;
+  padding: 16px 16px 14px;
+  box-shadow: 0 8px 22px #7a4c9a0f;
+}
+.viewer-steps-card > strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  color: #7b4f9e;
+  margin-bottom: 10px;
+}
+.viewer-steps-card .viewer-steps {
+  margin: 0;
+  gap: 10px;
+}
+@media (max-width: 520px) {
+  .viewer-main.viewer-guide {
+    padding: 18px 14px 40px;
+  }
+  .viewer-guide-card {
+    padding: 20px 18px 18px;
+    border-radius: 16px;
+  }
+  .viewer-guide-card h1 {
+    font-size: 22px;
+  }
+}
+
 .viewer-note {
   display: flex;
   align-items: flex-start;
@@ -3463,6 +3536,36 @@ input::-webkit-inner-spin-button {
   background: #e86aa6;
   border-color: #ffffff66;
   animation: pulse 1.6s ease infinite;
+}
+
+/* Front view / top view switch for the 3D model in the AR camera */
+.ar-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid #ffffff33;
+  background: #ffffff1f;
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ar-view-toggle:hover {
+  background: #ffffff38;
+}
+.ar-view-toggle[aria-pressed="true"] {
+  background: rgba(111, 208, 122, 0.28);
+  border-color: rgba(111, 208, 122, 0.55);
+}
+.ar-view-toggle > svg {
+  flex-shrink: 0;
 }
 @media (max-width: 520px) {
   .ar-music {
@@ -6050,6 +6153,12 @@ input::-webkit-inner-spin-button {
   .ar-control {
     width: 35px;
     height: 35px;
+  }
+  .ar-view-toggle {
+    height: 35px;
+    padding: 0 10px;
+    font-size: 9px;
+    gap: 5px;
   }
   .ar-bottom {
     padding-left: 17px;
