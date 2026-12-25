@@ -52,8 +52,6 @@ import ShapesLibrary from "./components/ShapesLibrary";
 import StudioCanvas from "./components/StudioCanvas";
 import AnimationTimeline from "./components/AnimationTimeline";
 import CollectionViewer from "./components/CollectionViewer";
-import VisitorGate from "./components/VisitorGate";
-import SheetVisitorGate from "./components/SheetVisitorGate";
 import PublishModal from "./components/PublishModal";
 import AssetImage from "./components/AssetImage";
 import { ObjectProperties, SceneObjects } from "./components/SceneProperties";
@@ -103,16 +101,9 @@ export default function App() {
   }, []);
 
   if (currentPage() === "collection") {
-    const params = new URLSearchParams(window.location.hash.slice(1));
-    // Draft camera previews stay local. Turn on the gate only after the account
-    // backend is configured; existing public bundles are not paywalled.
-    const gate = params.get("draft") !== "1" && (import.meta.env.VITE_VISITOR_ACCOUNTS === "true" || params.get("visitor") === "1");
-    const viewer = <CollectionViewer key={location} />;
-    const formUrl = import.meta.env.VITE_VISITOR_FORM_URL;
-    if (params.get("draft") !== "1" && formUrl) {
-      return <SheetVisitorGate key={location} formUrl={formUrl} params={params}>{viewer}</SheetVisitorGate>;
-    }
-    return gate ? <VisitorGate key={location}>{viewer}</VisitorGate> : viewer;
+    // QR scans open straight into the AR viewer. Published collections are
+    // public — there is no visitor form or sign-in gate in front of them.
+    return <CollectionViewer key={location} />;
   }
   return <CreateStudio />;
 }
