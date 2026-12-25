@@ -25,6 +25,7 @@ import { CardOverlay, LessonCardSheet, positionCards } from "./LessonCards";
 import { ActionBar } from "./ModelActions";
 import JoystickDock from "./MovementJoystick";
 import VideoSoundControls from "./VideoSoundControls";
+import SceneMusic from "./SceneMusic";
 import {
   addLights,
   applyObjectTransform,
@@ -910,6 +911,13 @@ function CollectionExperience({ collection }) {
                   : `Scan any marker (${collection.cards.length} ready)`}
             </span>
           </div>
+          {active?.scene.music && (
+            <SceneMusic
+              key={active.id}
+              music={active.scene.music}
+              active={!!active}
+            />
+          )}
           <IconButton
             className="ar-control"
             label="AR viewing tips"
@@ -957,7 +965,8 @@ function CollectionExperience({ collection }) {
               Hold your phone steady over any printed marker image in good
               lighting. Point at the marker illustration (not the QR code) to
               see its 3D model. Tap a coloured lesson icon to read, listen,
-              watch or open its link.
+              watch or open its link. If the scene has background music, use
+              the music button to play or pause it.
             </p>
             <button onClick={() => setTips(false)}>
               Got it <Check size={15} />
