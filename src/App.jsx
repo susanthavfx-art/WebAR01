@@ -19,6 +19,7 @@ import {
   Minus,
   MousePointer2,
   Move3D,
+  Music2,
   Orbit,
   Play,
   PersonStanding,
@@ -66,6 +67,7 @@ import {
   sceneObject,
 } from "./lib/assets";
 import { MAX_CARDS, newCard, validateCard } from "./lib/lesson-cards";
+import { validateMusic } from "./lib/scene-music";
 import { findShape } from "./lib/shapes";
 import { resolveResourceUrl, saveLocalFile } from "./lib/local-files";
 import { inspectWebM } from "./lib/video-object";
@@ -1256,8 +1258,20 @@ function CreateStudio() {
           {libraryTab === "lesson" ? (
             <LessonToolsPanel
               cards={cards}
+              music={project.music}
               selectedId={selectedId}
               onAdd={addCard}
+              onMusicChange={(next) => {
+                if (!getActiveEntry(stateRef.current)) {
+                  notify(
+                    "Add a shape or upload a GLB first, then add background music.",
+                    "error",
+                  );
+                  return;
+                }
+                commitScene({ music: validateMusic(next) });
+              }}
+              notify={notify}
               onSelect={(id) => {
                 selectCard(id);
                 setLibraryOpen(false);
@@ -2126,6 +2140,18 @@ function CreateStudio() {
               text or media.
             </p>
           </div>
+          {project.music && resolveResourceUrl(project.music.url) && (
+            <div className="preview-music">
+              <Music2 size={14} />
+              <span className="preview-music-name">{project.music.name}</span>
+              <audio
+                controls
+                preload="metadata"
+                src={resolveResourceUrl(project.music.url)}
+                aria-label="Background music preview"
+              />
+            </div>
+          )}
           <div className="preview-canvas">
             <StudioCanvas
               key={activeEntry.id}
@@ -2221,7 +2247,8 @@ function CreateStudio() {
               <strong>3. Lesson tab — Add details per scene:</strong> Add Text,
               Audio (record or upload), Video, Image, or Link boxes and point
               them to parts of that scene. Every card keeps its own separate
-              boxes!
+              boxes! Use the new <strong>Music</strong> tab to add a background
+              track that plays automatically when the marker is found.
             </li>
             <li>
               <strong>4. Markers tab — Upload markers &amp; .mind files:</strong>{" "}

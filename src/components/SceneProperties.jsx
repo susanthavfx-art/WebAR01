@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   Move3D,
+  Music2,
   Palette,
   Play,
   Plus,
@@ -329,6 +330,18 @@ export function SceneObjects({
             );
           })}
         </>
+      )}
+      {project.music && (
+        <div className="scene-music-note">
+          <Music2 size={16} />
+          <span>
+            <small>BACKGROUND MUSIC</small>
+            <strong>{project.music.name}</strong>
+          </span>
+          <em>
+            {project.music.autoplay === false ? "Tap to play" : "Auto-play"}
+          </em>
+        </div>
       )}
       <div className="scene-marker-note">
         <img

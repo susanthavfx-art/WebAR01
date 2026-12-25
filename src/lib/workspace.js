@@ -279,6 +279,11 @@ export function workspaceProblems(workspace, scenes) {
         );
       }
     }
+    if (isLocalReference(scene.music?.url) && !localRecord(scene.music.url)) {
+      issues.push(
+        `${entry.title}: the uploaded background music track is missing on this device.`,
+      );
+    }
   }
   return [...new Set(issues)];
 }
@@ -573,6 +578,7 @@ export async function createWorkspacePublication(
       (o.actions || []).forEach((action) => collect(action.sound?.url));
     });
     (scene.cards || []).forEach((c) => collect(c.media?.url));
+    collect(scene.music?.url);
   }
   if (workspace.photobooth?.enabled && workspace.photobooth.branding?.logo) {
     collect(workspace.photobooth.branding.logo);
@@ -608,6 +614,9 @@ export async function createWorkspacePublication(
       if (isLocalReference(box.media?.url)) {
         box.media.url = await include(box.media.url);
       }
+    }
+    if (isLocalReference(scene.music?.url)) {
+      scene.music.url = await include(scene.music.url);
     }
     cards.push({
       id: entry.id,

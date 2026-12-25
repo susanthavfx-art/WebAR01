@@ -403,6 +403,7 @@ export function projectHasLocalFiles(project) {
         localModelId(o.model?.file) ||
         o.actions?.some((a) => isLocalReference(a.sound?.url)),
     ) ||
-    project?.cards?.some((card) => isLocalReference(card.media?.url))
+    project?.cards?.some((card) => isLocalReference(card.media?.url)) ||
+    isLocalReference(project?.music?.url)
   );
 }

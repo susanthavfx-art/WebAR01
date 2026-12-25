@@ -2,6 +2,7 @@ import { validateVideo } from "./video-object";
 import { validateKeyframes } from "./timeline";
 import { getAsset, hasAsset, registerSharedModel } from "./assets";
 import { validateCards } from "./lesson-cards";
+import { validateMusic } from "./scene-music";
 import {
   validIdleClip,
   validateActions,
@@ -40,6 +41,7 @@ export function newScene(title = "New model") {
     title: String(title || "New model").trim().slice(0, 70) || "New model",
     objects: [],
     cards: [],
+    music: null,
     // "flat" = marker lies on a table/floor (objects stand up off it).
     // "wall" = marker is vertical on a wall/pull-up stand behind a person
     // (a Christmas photobooth): objects stand up from the marker's bottom edge.
@@ -129,6 +131,7 @@ export function validateScene(input) {
         : "Model scene",
     objects,
     cards: validateCards(input.cards, new Set(objects.map((o) => o.id))),
+    music: validateMusic(input.music),
     markerOrientation: input.markerOrientation === "wall" ? "wall" : "flat",
     updatedAt:
       typeof input.updatedAt === "string" &&

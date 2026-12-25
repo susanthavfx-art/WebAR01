@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Boxes,
   Check,
   Copy,
   Crosshair,
@@ -12,6 +13,7 @@ import {
   LoaderCircle,
   Mic,
   Move3D,
+  Music2,
   Palette,
   RotateCcw,
   ShieldCheck,
@@ -22,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { CARD_ICONS } from "./LessonCards";
+import MusicPanel from "./MusicPanel";
 import {
   CARD_COLORS,
   CARD_TEXT_LIMIT,
@@ -49,14 +52,56 @@ const TOOL_TEXT = {
   link: "Open a website",
 };
 
-export function LessonToolsPanel({ cards, selectedId, onAdd, onSelect }) {
+export function LessonToolsPanel({
+  cards,
+  music,
+  selectedId,
+  onAdd,
+  onSelect,
+  onMusicChange,
+  notify,
+}) {
+  const [tab, setTab] = useState("boxes");
   return (
     <div className="library-scroll lesson-tools">
-      <p className="panel-description">
-        Add explanation boxes beside your model. Point each box to a part of the
-        model.
-      </p>
-      <div className="lesson-tool-grid">
+      <div className="lesson-subtabs">
+        <button
+          type="button"
+          aria-pressed={tab === "boxes"}
+          className={tab === "boxes" ? "active" : ""}
+          onClick={() => setTab("boxes")}
+        >
+          <Boxes size={13} />
+          Boxes
+          <span>{cards.length}</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={tab === "music"}
+          className={tab === "music" ? "active" : ""}
+          onClick={() => setTab("music")}
+        >
+          <Music2 size={13} />
+          Music
+          {music ? (
+            <i
+              className="lesson-subtab-dot"
+              title="Background music added"
+              aria-hidden="true"
+            />
+          ) : null}
+        </button>
+      </div>
+
+      {tab === "music" ? (
+        <MusicPanel music={music} onChange={onMusicChange} notify={notify} />
+      ) : (
+        <>
+          <p className="panel-description">
+            Add explanation boxes beside your model. Point each box to a part of
+            the model.
+          </p>
+          <div className="lesson-tool-grid">
         {Object.keys(CARD_TYPE_NAMES).map((type) => {
           const Icon = CARD_ICONS[type];
           return (
@@ -113,13 +158,17 @@ export function LessonToolsPanel({ cards, selectedId, onAdd, onSelect }) {
           No boxes yet. Choose a box above to start explaining your model.
         </p>
       )}
-      <div className="teacher-account muted">
-        <ShieldCheck size={16} />
-        <span>
-          <strong>Separate boxes for each model</strong>
-          <small>Text, audio, video, images &amp; links export with Publish.</small>
-        </span>
-      </div>
+          <div className="teacher-account muted">
+            <ShieldCheck size={16} />
+            <span>
+              <strong>Separate boxes for each model</strong>
+              <small>
+                Text, audio, video, images &amp; links export with Publish.
+              </small>
+            </span>
+          </div>
+        </>
+      )}
     </div>
   );
 }
