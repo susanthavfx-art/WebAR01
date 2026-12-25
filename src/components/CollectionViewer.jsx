@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   Aperture,
   ArrowLeft,
-  Box,
   Camera,
   Check,
   ChevronRight,
@@ -15,11 +14,11 @@ import {
   LoaderCircle,
   Minus,
   Plus,
+  Rotate3d,
   ShieldCheck,
   Sparkles,
   Video,
 } from "lucide-react";
-import StudioCanvas from "./StudioCanvas";
 import { IconButton, Logo } from "./UI";
 import { CardOverlay, LessonCardSheet, positionCards } from "./LessonCards";
 import { ActionBar } from "./ModelActions";
@@ -134,6 +133,16 @@ function photoboothConfig(collection) {
 export const STUDIO_MARKER_UNITS = 5.2;
 const PHOTOBOOTH_DEFAULT_SCALE = 5;
 
+// The AR group is rotated so studio content sits on the marker plane.
+// "front" stands the model up on the marker (what the studio preview shows);
+// "top" lays it back, which is what you want when the printed card lies flat
+// on a table and the camera looks down at it.
+function groupRotationX(card, viewMode) {
+  const standing = card?.scene?.markerOrientation === "wall" ? 0 : Math.PI / 2;
+  if (viewMode !== "top") return standing;
+  return standing === 0 ? Math.PI / 2 : 0;
+}
+
 function CollectionExperience({ collection }) {
   const booth = photoboothConfig(collection);
   const isPhotobooth = !!booth;
@@ -148,7 +157,6 @@ function CollectionExperience({ collection }) {
   const [loading, setLoading] = useState("");
   const [ready, setReady] = useState(false);
   const [activeId, setActiveId] = useState(null);
-  const [selectedId, setSelectedId] = useState(collection.cards[0].id);
   const [openCard, setOpenCard] = useState(null);
   const [tips, setTips] = useState(false);
   // A photobooth starts objects large (≈ a person's height) so the first frame
@@ -159,6 +167,10 @@ function CollectionExperience({ collection }) {
   const [looping, setLooping] = useState({});
   const [soundError, setSoundError] = useState("");
   const [photoMode, setPhotoMode] = useState(isPhotobooth);
+  // "front" = model stands on the card, "top" = model lies back (top view).
+  const [viewMode, setViewMode] = useState("front");
+  const viewModeRef = useRef("front");
+  viewModeRef.current = viewMode;
   const [captureFlash, setCaptureFlash] = useState(false);
   const [capturedPhoto, setCapturedPhoto] = useState(null);
   const [videoRecording, setVideoRecording] = useState(false);
@@ -196,15 +208,21 @@ function CollectionExperience({ collection }) {
   }, [branding?.logo]);
 
   const active = collection.cards.find((card) => card.id === activeId);
-  const selected =
-    collection.cards.find((card) => card.id === selectedId) ||
-    collection.cards[0];
 
   useEffect(() => {
     if (runtime.current?.content) {
       runtime.current.content.scale.setScalar(scale / STUDIO_MARKER_UNITS);
     }
   }, [scale]);
+
+  // Re-orient the live model when the viewer switches between front and top
+  // view (the group is rebuilt on each marker, so keep it in sync there too).
+  useEffect(() => {
+    const content = runtime.current?.content;
+    const card = collection.cards.find((item) => item.id === activeId);
+    if (!content || !card) return;
+    content.rotation.x = groupRotationX(card, viewMode);
+  }, [viewMode, activeId, collection]);
 
   useEffect(() => {
     if (!soundError) return;
@@ -459,9 +477,8 @@ function CollectionExperience({ collection }) {
         // so the content sits on the marker's bottom edge (≈ the floor).
         if (card.scene.markerOrientation === "wall") {
           group.position.y = -0.5;
-        } else {
-          group.rotation.x = Math.PI / 2;
         }
+        group.rotation.x = groupRotationX(card, viewModeRef.current);
         group.scale.setScalar(scaleRef.current / STUDIO_MARKER_UNITS);
         anchor.group.add(group);
         state.content = group;
@@ -920,6 +937,18 @@ function CollectionExperience({ collection }) {
               active={!!active}
             />
           )}
+          <button
+            type="button"
+            className="ar-view-toggle"
+            aria-pressed={viewMode === "top"}
+            title="Rotate the 3D model between front view and top view"
+            onClick={() =>
+              setViewMode((current) => (current === "top" ? "front" : "top"))
+            }
+          >
+            <Rotate3d size={15} />
+            <span>{viewMode === "top" ? "Top view" : "Front view"}</span>
+          </button>
           <IconButton
             className="ar-control"
             label="AR viewing tips"
@@ -968,7 +997,9 @@ function CollectionExperience({ collection }) {
               lighting. Point at the marker illustration (not the QR code) to
               see its 3D model. Tap a coloured lesson icon to read, listen,
               watch or open its link. If the scene has background music, use
-              the music button to play or pause it.
+              the music button to play or pause it. When the card lies flat on
+              a table the model can look like it is floating — tap the view
+              button to switch it between front view and top view.
             </p>
             <button onClick={() => setTips(false)}>
               Got it <Check size={15} />
@@ -1178,69 +1209,58 @@ function CollectionExperience({ collection }) {
           </span>
         )}
       </header>
-      <div className="viewer-main">
-        <div className="viewer-scene">
-          <StudioCanvas
-            key={selected.id}
-            project={selected.scene}
-            viewOnly
-            playing
-            showActions
-            grid={false}
-            cards={selected.scene.cards || []}
-            compactCards
-            onOpenCard={setOpenCard}
-            onSoundError={() => setSoundError("A sound could not play.")}
-          />
-          <span className="viewer-scene-badge">
-            <Box size={14} />
-            {selected.title} · 3D Preview
-          </span>
-          <span className="viewer-orbit-tip">
-            Drag to rotate · Pinch/scroll to zoom
-          </span>
-        </div>
-        <div className="viewer-copy">
+      <div className="viewer-main viewer-guide">
+        <div className="viewer-guide-card">
           <span className="eyebrow">
             <Sparkles size={14} /> HOW TO USE THIS AR
           </span>
           <h1>{collection.title}</h1>
           <p className="viewer-description">
-            Three quick steps and the 3D model and lesson details come to life
-            on your printed card.
+            Tap the button, allow the camera, then point it at your printed
+            card.
           </p>
-          <ol className="viewer-steps">
-            <li>
-              <span>1</span>
-              <div>
-                <strong>Tap “Open AR camera”</strong>
-                <small>
-                  Use the big button below. Your camera feed stays on your
-                  device.
-                </small>
-              </div>
-            </li>
-            <li>
-              <span>2</span>
-              <div>
-                <strong>Allow camera permission</strong>
-                <small>
-                  Your browser asks once — choose “Allow” so the AR camera can
-                  start.
-                </small>
-              </div>
-            </li>
-            <li>
-              <span>3</span>
-              <div>
-                <strong>Point your camera at the card</strong>
-                <small>
-                  Hold the printed marker in view. The 3D model and its lesson
-                  boxes appear on the card.
-                </small>
-              </div>
-            </li>
-          </ol>
+          {error && (
+            <div className="camera-error" role="alert">
+              <Camera size={20} />
+              <p>{error}</p>
+            </div>
+          )}
+          <button
+            className="button primary viewer-start"
+            onClick={() => setMode("ar")}
+          >
+            <Camera size={20} /> Open AR camera <ChevronRight size={19} />
+          </button>
+          <div className="viewer-steps-card">
+            <strong>
+              <Sparkles size={14} /> 3 quick steps
+            </strong>
+            <ol className="viewer-steps">
+              <li>
+                <span>1</span>
+                <div>
+                  <strong>Tap “Open AR camera”</strong>
+                  <small>Your camera feed stays on your device.</small>
+                </div>
+              </li>
+              <li>
+                <span>2</span>
+                <div>
+                  <strong>Allow camera permission</strong>
+                  <small>Choose “Allow” when your browser asks.</small>
+                </div>
+              </li>
+              <li>
+                <span>3</span>
+                <div>
+                  <strong>Point your camera at the card</strong>
+                  <small>
+                    The 3D model and its lesson boxes appear on the card.
+                  </small>
+                </div>
+              </li>
+            </ol>
+          </div>
           {isPhotobooth && (
             <div className="photobooth-setup-card">
               <strong>
@@ -1276,37 +1296,6 @@ function CollectionExperience({ collection }) {
               </p>
             </div>
           )}
-          {error && (
-            <div className="camera-error" role="alert">
-              <Camera size={20} />
-              <p>{error}</p>
-            </div>
-          )}
-          <button
-            className="button primary viewer-start"
-            onClick={() => setMode("ar")}
-          >
-            <Camera size={20} /> Open AR camera <ChevronRight size={19} />
-          </button>
-          <div className="collection-marker-list">
-            <span>MODELS IN THIS QR ({collection.cards.length})</span>
-            <div>
-              {collection.cards.map((card) => (
-                <button
-                  key={card.id}
-                  className={selected.id === card.id ? "selected" : ""}
-                  onClick={() => {
-                    setSelectedId(card.id);
-                    setOpenCard(null);
-                  }}
-                  aria-label={`Preview ${card.title}`}
-                >
-                  <img src={resolveResourceUrl(card.marker)} alt="" />
-                  <strong>{card.title}</strong>
-                </button>
-              ))}
-            </div>
-          </div>
           <div className="viewer-note">
             <ShieldCheck size={16} />
             <p>
