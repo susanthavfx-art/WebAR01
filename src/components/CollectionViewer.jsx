@@ -140,7 +140,9 @@ function CollectionExperience({ collection }) {
   const theme = booth?.theme;
   const branding = booth?.branding;
   const [mode, setMode] = useState(() =>
-    collection.autoStartCamera ? "ar" : "intro",
+    // QR scans land on the learning page first. Teacher draft previews can
+    // jump straight into the camera.
+    collection.isDraft && collection.autoStartCamera ? "ar" : "intro",
   );
   const [error, setError] = useState("");
   const [loading, setLoading] = useState("");
@@ -606,7 +608,7 @@ function CollectionExperience({ collection }) {
               () =>
                 reject(
                   new Error(
-                    "Camera setup took too long. Tap Start AR camera to try again.",
+                    "Camera setup took too long. Tap Open AR camera to try again.",
                   ),
                 ),
               35000,
@@ -805,7 +807,7 @@ function CollectionExperience({ collection }) {
         if (disposed) return;
         const messages = {
           NotAllowedError:
-            "Tap 'Start AR camera' below and allow camera permission in your browser.",
+            "Tap 'Open AR camera' below and allow camera permission in your browser.",
           NotFoundError:
             "No camera was found on this device. You can still preview all models in 3D below.",
           NotReadableError:
@@ -816,7 +818,7 @@ function CollectionExperience({ collection }) {
         setError(
           messages[e?.name] ||
             e?.message ||
-            "Tap Start AR camera below to open the camera.",
+            "Tap Open AR camera below to open the camera.",
         );
         setMode("intro");
         cleanup();
@@ -1200,14 +1202,45 @@ function CollectionExperience({ collection }) {
         </div>
         <div className="viewer-copy">
           <span className="eyebrow">
-            <Sparkles size={14} /> READY FOR AR CAMERA
+            <Sparkles size={14} /> HOW TO USE THIS AR
           </span>
           <h1>{collection.title}</h1>
           <p className="viewer-description">
-            Tap <strong>Start AR camera</strong> and point your phone at any of
-            the {collection.cards.length} markers to bring its 3D model and
-            lesson details to life.
+            Three quick steps and the 3D model and lesson details come to life
+            on your printed card.
           </p>
+          <ol className="viewer-steps">
+            <li>
+              <span>1</span>
+              <div>
+                <strong>Tap “Open AR camera”</strong>
+                <small>
+                  Use the big button below. Your camera feed stays on your
+                  device.
+                </small>
+              </div>
+            </li>
+            <li>
+              <span>2</span>
+              <div>
+                <strong>Allow camera permission</strong>
+                <small>
+                  Your browser asks once — choose “Allow” so the AR camera can
+                  start.
+                </small>
+              </div>
+            </li>
+            <li>
+              <span>3</span>
+              <div>
+                <strong>Point your camera at the card</strong>
+                <small>
+                  Hold the printed marker in view. The 3D model and its lesson
+                  boxes appear on the card.
+                </small>
+              </div>
+            </li>
+          </ol>
           {isPhotobooth && (
             <div className="photobooth-setup-card">
               <strong>
@@ -1253,7 +1286,7 @@ function CollectionExperience({ collection }) {
             className="button primary viewer-start"
             onClick={() => setMode("ar")}
           >
-            <Camera size={20} /> Start AR camera <ChevronRight size={19} />
+            <Camera size={20} /> Open AR camera <ChevronRight size={19} />
           </button>
           <div className="collection-marker-list">
             <span>MODELS IN THIS QR ({collection.cards.length})</span>

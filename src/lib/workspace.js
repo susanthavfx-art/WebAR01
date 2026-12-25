@@ -491,8 +491,8 @@ export async function generatePrintablePdf(workspace, qrDataUrl) {
   pdf.setFontSize(11.5);
   pdf.text(
     [
-      "1. Scan this single QR code on your phone to open the AR camera.",
-      "2. Allow camera permission when asked.",
+      "1. Scan this single QR code on your phone to open the AR guide.",
+      "2. Tap Open AR camera, then allow camera permission.",
       "3. Point the camera at any printed marker image on the next pages.",
     ],
     20,
@@ -516,7 +516,7 @@ export async function generatePrintablePdf(workspace, qrDataUrl) {
     pdf.addImage(image.data, "JPEG", (210 - width) / 2, 40, width, height);
     pdf.setFontSize(10);
     pdf.text(
-      "Scan the single QR code on the cover page, then point your camera at this marker.",
+      "Scan the single QR code on the cover page, tap Open AR camera, then point your camera at this marker.",
       18,
       276,
     );
@@ -689,7 +689,7 @@ export async function createWorkspacePublication(
       `3. Click "Add file" -> "Upload files", drag the extracted "public" folder onto the page, and click "Commit changes".\n` +
       `   (For individual files over 25 MB, push using Git or GitHub Desktop.)\n` +
       `4. Wait ~1 minute for GitHub Actions Pages deployment to turn green.\n` +
-      `5. Scan QR-and-Printable-Sheets/single-qr-code.png on any phone — it opens the AR camera directly and recognizes all ${workspace.entries.length} markers!\n`,
+      `5. Scan QR-and-Printable-Sheets/single-qr-code.png on any phone — it opens the AR guide; tap Open AR camera and point at the markers.\n`,
   );
 
   onProgress("Creating ZIP package…");

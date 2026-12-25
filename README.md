@@ -11,7 +11,7 @@ A focused **Create** workspace for building multi-marker WebAR experiences where
 5. **Lesson Tab (Per-Model Annotations)** — Add **Text**, **Audio** (record voice or upload audio), **Video**, **Image**, and **Link** boxes with dashed pointer lines to parts of each 3D scene. Every card keeps its own separate Lesson boxes and scene transforms. The **Music** tab adds one background track per scene that auto-plays in the AR viewer, with a tap-to-play music button when a browser blocks sound.
 6. **Markers Tab (Marker Image & `.mind` Upload)** — Upload marker images (`.jpg`, `.png`, `.webp`) and compiled MindAR `.mind` files.
 7. **Automatic Same-Name Matching** — Upload files with the same base filename in any order (for example `stegosaurus.glb`, `stegosaurus.jpg`, `stegosaurus.mind`) and they link together automatically. For shape-only cards you can simply **select the card and upload any marker + `.mind` file** — the active card picks them up by itself.
-8. **Publish & Share — Single QR Code** — Combines all `.mind` targets into one shared tracker and generates **one single QR code** + printable marker/QR PDF + publish ZIP. Scanning that single QR opens the AR camera directly and shows each scene (shapes, models, Lesson boxes and animations) on its matching marker.
+8. **Publish & Share — Single QR Code** — Combines all `.mind` targets into one shared tracker and generates **one single QR code** + printable marker/QR PDF + publish ZIP. Scanning that single QR opens a short how-to page with an **Open AR camera** button, then shows each scene (shapes, models, Lesson boxes and animations) on its matching marker.
 9. **Supabase Auto-Save** — Every click of Publish also creates a **brand new folder in Supabase Storage** (`ar-published/published/<new-publication-id>/`) and uploads the whole bundle there, so the QR keeps working without uploading anything to GitHub. Old publications keep their own folder; nothing is overwritten.
 
 ## Ikman Guide (Singlish)
@@ -21,7 +21,7 @@ A focused **Create** workspace for building multi-marker WebAR experiences where
 1. **Shapes** tab ekata gihin shape ekak (uda: `Tree`, `Rocket`, `Robot`) click karanna. Eka scene ekata add wenawa — drag, resize, colour, animation okkoma karanna puluwan.
 2. Thawa shapes click karala ekama marker eke podi "world" ekak hadanna.
 3. **Markers** tab ekata gihin card eka select karala **marker image** ekak saha **`.mind` file** ekak upload karanna. File name eka monotama one na — select karala thiyena card ekata attach wenawa.
-4. **Publish & share** → **Publish to Supabase & Get QR**. Supabase eke aluth folder ekak hedila files okkoma save wenawa. QR eka scan kalahama AR camera ekata gihin oyage scene eka pennanawa.
+4. **Publish & share** → **Publish to Supabase & Get QR**. Supabase eke aluth folder ekak hedila files okkoma save wenawa. QR eka scan kalahama how-to page එක එනවා; **Open AR camera** click කරලා scene එක පෙන්නන්න.
 
 **B. Oyageම GLB models ekka**
 
@@ -30,7 +30,7 @@ A focused **Create** workspace for building multi-marker WebAR experiences where
 3. **Markers tab** ekata gihin model eke namama thiyena **marker images** (`stegosaurus.jpg`) saha **`.mind` files** (`stegosaurus.mind`) upload karanna. Same name thiyena files auto match wenawa.
 4. **Publish & share** click karala **Publish to Supabase & Get QR** obanna. Eken aluth **Supabase folder ekak** (`ar-published/published/<aluth-id>/`) hedila okkoma models, markers saha `.mind` file ekathu wenawa. GitHub ekata mokuth upload karanna one na.
 5. Optional: **ZIP** button eken download karana file eke `public` folder eka GitHub ekata upload karoth, Supabase nagena welawaka backup ekak widiyata weda karanawa.
-6. Eka **Single QR code** eka scan kalahama kelinma **AR camera** ekata gihin okkoma markers walata adala models saha wistara pennanawa. (QR eka oyage website URL ekata point wenawa; models Supabase eken load wenawa.)
+6. Eka **Single QR code** eka scan kalahama how-to page එක එනවා; **Open AR camera** click කරලා camera එක on කරලා markers බලන්න — okkoma markers walata adala models saha wistara pennanawa. (QR eka oyage website URL ekata point wenawa; models Supabase eken load wenawa.)
 
 ## Supabase Storage (auto folder per publish)
 
@@ -89,10 +89,12 @@ Built static output is generated in `site/` and deployed automatically by `.gith
 
 ## QR visitor accounts (setup required)
 
-The visitor flow is implemented, but **disabled by default** so existing public
-QRs and local camera previews do not break. The connected WonderLab Supabase
-project currently has new-user signup disabled. Its signup switch is
-project-wide, so it was not changed automatically. To enable the flow:
+The visitor form / sign-in gate is **no longer part of the QR flow** — scanning
+a published QR opens the AR viewer directly, starting with a short "how to use"
+page and the **Open AR camera** button. The Supabase visitor tables, migrations
+and auth helpers remain in the repository for reference, but the app does not
+show a form or ask visitors to sign in. The setup notes below are kept only for
+reference:
 
 1. Apply `supabase/migrations/202611040001_visitor_profiles.sql` through
    `202611040003_consent_phone_change.sql`, in order, to your chosen Supabase
